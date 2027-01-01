@@ -175,6 +175,10 @@ The same Owner decision on epic [#597](https://github.com/PoliTo-Rocket-Team/web
 
 This amendment retires the title's and What this decides' "dummy arrays stay only where no database is configured", the binding constraint's "dummy data" gate, and Decision 7's "never shows dummy data", which now has nothing to refer to; those lines stay as written.
 
+## Amendment, 2027-01-01: the `preview` branch is recreated
+
+The Neon project that held the `preview` branch no longer exists (Owner decision). A new Neon project holds a new schema-only branch named `preview`, and its compute endpoint is `ep-soft-tooth-bhi5r6dy`. `PREVIEW_ENDPOINT` in [lib/seed/target.ts](../lib/seed/target.ts) names it. Where the text above names `ep-floral-mouse-b2er5ebz`, read the new endpoint. Every rule of the guard stays as it was.
+
 ## Records
 
 Pattern: [.patterns/schema-migrations.md](../.patterns/schema-migrations.md) (how `pnpm db:seed` runs).
