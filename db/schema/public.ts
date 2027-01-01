@@ -83,6 +83,9 @@ export const targetTypeEnum = pgEnum("target_type", [
   // the Alumni page too; the old Alumni `website` rows on `all` were deleted
   // (issue #589, drizzle/0058; issue #637, drizzle/0074).
   "content",
+  // The Team tree grant, on a division, a department or the whole team
+  // (issue #1005, drizzle/0089): it edits the Team tree's structure there.
+  "team_tree",
 ]);
 
 // The seats besides the team leader that hold every access in the dashboard
@@ -109,10 +112,6 @@ export const contentVersionEnum = pgEnum("content_version", [
 ]);
 
 export const partnerTierEnum = pgEnum("partner_tier", ["main", "media"]);
-
-// Which slide of the Team page's departments carousel a department's head
-// sits on: "Technical Departments" or "Operations" (issue #325, ADR 0015).
-export const departmentKindEnum = pgEnum("department_kind", ["technical", "operations"]);
 
 export const partnerLogoKindEnum = pgEnum("partner_logo_kind", [
   "wordmark",
@@ -205,7 +204,6 @@ export const departments = pgTable("departments", {
     .notNull(),
   closedAt: date("closed_at", { mode: "string" }),
   code: text("code"),
-  kind: departmentKindEnum("kind").default("technical").notNull(),
 });
 
 export const divisions = pgTable("divisions", {
@@ -895,9 +893,40 @@ export const alumniAddedYears = pgTable("alumni_added_years", {
   departmentId: integer("department_id").references(() => departments.id, { onDelete: "cascade" }),
   divisionId: integer("division_id").references(() => divisions.id, { onDelete: "cascade" }),
   role: text("role").notNull(),
+  // How the page marks them that year (drizzle/0090, issue #1006): "member",
+  // "lead" or "head". Null, on a row saved before, reads as "member".
+  mark: text("mark"),
 }, (table) => ({
   entryIdx: index("alumni_added_years_entry_idx").on(table.entryId),
   oneUnit: check("alumni_added_years_one_unit", sql`num_nonnulls(${table.departmentId}, ${table.divisionId}) = 1`),
+  markKnown: check("alumni_added_years_mark", sql`${table.mark} is null or ${table.mark} in ('member', 'lead', 'head')`),
+}));
+
+/**
+ * Where and how the page shows one record line (drizzle/0090, issue #1006),
+ * keyed like `alumni_role_fixes` by the year and group the record gives it:
+ * moved to another academic year or unit, and the mark it carries. Each
+ * column left null shows what the record says. It never writes a role.
+ */
+export const alumniLineFixes = pgTable("alumni_line_fixes", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id")
+    .references(() => alumniEntries.id, { onDelete: "cascade" })
+    .notNull(),
+  year: integer("year").notNull(),
+  groupName: text("group_name").notNull(),
+  toYear: integer("to_year"),
+  toDepartmentId: integer("to_department_id").references(() => departments.id, { onDelete: "cascade" }),
+  toDivisionId: integer("to_division_id").references(() => divisions.id, { onDelete: "cascade" }),
+  mark: text("mark"),
+}, (table) => ({
+  oneFixPerLine: uniqueIndex("alumni_line_fixes_line").on(table.entryId, table.year, table.groupName),
+  oneUnit: check("alumni_line_fixes_one_unit", sql`num_nonnulls(${table.toDepartmentId}, ${table.toDivisionId}) <= 1`),
+  markKnown: check("alumni_line_fixes_mark", sql`${table.mark} is null or ${table.mark} in ('member', 'lead', 'head')`),
+  changesSomething: check(
+    "alumni_line_fixes_changes",
+    sql`num_nonnulls(${table.toYear}, ${table.toDepartmentId}, ${table.toDivisionId}, ${table.mark}) >= 1`,
+  ),
 }));
 
 export const scopes = pgTable(
@@ -1186,20 +1215,17 @@ export const outreachSummitVersions = pgTable(
   }),
 );
 
-// The Team page's visual layer (issue #283, ADR 0015): one document, kept as
-// the published version /about/the-team lays on the roles build and an
-// optional draft, one row each. It holds what an editor changed on the page
-// (lib/about/team-layer.ts), never a role, division, department or access.
-// Each version also keeps the page's layout of page seats (issue #850, ADR
-// 0019, lib/about/team-layout.ts). It is null on a row written before the
-// layout existed, until the post-migration step fills it
-// (lib/about/team-layout-fill.ts); the page reads such a row's layout from
-// its layer meanwhile (lib/about/team-page-stored.ts).
+// The Team page (issue #283, ADR 0015): one document, kept as the published
+// version /about/the-team draws and an optional draft, one row each. Each
+// version keeps the page's layout of page seats (issue #850, ADR 0019,
+// lib/about/team-layout.ts), required since issue #855, and its visual layer:
+// the intro text, the figures and the group photo (lib/about/team-layer.ts).
+// Neither is a role, division, department or access.
 export const teamPageLayerVersions = pgTable("team_page_layer_versions", {
   id: serial("id").primaryKey(),
   version: contentVersionEnum("version").notNull().unique("team_page_layer_versions_version_unique"),
   layer: jsonb("layer").notNull(),
-  layout: jsonb("layout"),
+  layout: jsonb("layout").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
     .defaultNow()
     .notNull(),
