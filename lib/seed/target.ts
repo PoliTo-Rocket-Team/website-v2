@@ -28,7 +28,7 @@ export const SHARED_PREVIEW_BRANCH = "preview";
  * one, so a production connection string never matches. If the `preview`
  * branch is ever recreated, its new endpoint id goes here.
  */
-export const PREVIEW_ENDPOINT = "ep-floral-mouse-b2er5ebz";
+export const PREVIEW_ENDPOINT = "ep-soft-tooth-bhi5r6dy";
 
 const LOCAL_HOSTS = new Set(["localhost", "::1", "[::1]"]);
 // ep-<words>-<digits>[-pooler].<region>.<cloud>.neon.tech
